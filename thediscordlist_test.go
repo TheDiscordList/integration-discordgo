@@ -730,6 +730,28 @@ func TestStatsMinGapAndUnchanged(t *testing.T) {
 	}
 }
 
+func TestGuildChangeDuringAPostIsPosted(t *testing.T) {
+	f := newFakeAPI(t)
+	var p *Poster
+	n := 0
+	p = Autopost(newSession(t, f, 0, 1), "tok", testOptions(f, WithoutHeartbeat(), WithoutCommands(),
+		WithServerCount(func(context.Context) (int, error) {
+			n++
+			if n == 2 {
+				p.onGuildCreate(p.shards[0], &discordgo.GuildCreate{Guild: &discordgo.Guild{ID: "g2"}})
+			}
+			return n, nil
+		}),
+		func(c *config) { c.statsDebounce = time.Millisecond })...)
+	defer p.Stop()
+	prime(p)
+	p.started = true
+
+	p.PostStats(context.Background())
+	p.PostStats(context.Background())
+	waitFor(t, "the guild that joined during the second post", func() bool { return len(f.requests("stats")) == 3 })
+}
+
 func TestOutageKeepsGuildCount(t *testing.T) {
 	f := newFakeAPI(t)
 	s := newSession(t, f, 0, 1, "g1", "g2")

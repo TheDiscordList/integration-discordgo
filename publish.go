@@ -138,6 +138,15 @@ func (p *Poster) publishStats(ctx context.Context, manual bool) Result {
 		return Result{Skipped: "in-flight"}
 	}
 	defer pub.sending.Unlock()
+	// A guild change during the request came after the count was taken, and the
+	// reschedule below replaced its timer.
+	defer func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if !p.debounceCap.IsZero() {
+			p.guildChangedLocked()
+		}
+	}()
 
 	p.mu.Lock()
 	p.debounceCap = time.Time{}
