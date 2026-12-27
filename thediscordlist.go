@@ -88,6 +88,7 @@ type config struct {
 	statsMinGap       time.Duration
 	statsFirstDelay   time.Duration
 	statsRemeasure    time.Duration
+	measureTimeout    time.Duration
 	heartbeatInterval time.Duration
 	commandsDelay     time.Duration
 	commandsRetry     time.Duration
@@ -137,7 +138,8 @@ func WithCluster(id, count int) Option {
 }
 
 // WithServerCount supplies the bot-wide guild total, for bots whose shards
-// live in more than one process. A returned error skips that post.
+// live in more than one process. A returned error skips that post. The context
+// ends after 30 seconds: a call that ignores it holds back every later post.
 func WithServerCount(fn func(ctx context.Context) (int, error)) Option {
 	return func(c *config) { c.serverCount = fn }
 }
@@ -247,6 +249,7 @@ func AutopostShards(sessions []*discordgo.Session, token string, opts ...Option)
 		statsMinGap:       statsMinGap,
 		statsFirstDelay:   statsFirstDelay,
 		statsRemeasure:    statsRemeasure,
+		measureTimeout:    measureTimeout,
 		heartbeatInterval: heartbeatInterval,
 		commandsDelay:     commandsDelay,
 		commandsRetry:     commandsRetry,

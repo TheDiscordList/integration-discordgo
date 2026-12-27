@@ -16,6 +16,7 @@ const (
 	statsMinGap     = time.Minute
 	statsFirstDelay = 5 * time.Second
 	statsRemeasure  = time.Minute
+	measureTimeout  = 30 * time.Second
 	// Republish an unchanged count this often, so a listing never looks abandoned.
 	statsForceAfter = 30 * time.Minute
 
@@ -206,6 +207,8 @@ func (p *Poster) publishStats(ctx context.Context, manual bool) Result {
 // retries later rather than publishing a wrong number.
 func (p *Poster) measure(ctx context.Context) (count int, ok bool) {
 	if p.cfg.serverCount != nil {
+		ctx, cancel := context.WithTimeout(ctx, p.cfg.measureTimeout)
+		defer cancel()
 		p.guarded(func() {
 			n, err := p.cfg.serverCount(ctx)
 			count, ok = n, err == nil && n >= 0

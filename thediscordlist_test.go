@@ -752,6 +752,25 @@ func TestGuildChangeDuringAPostIsPosted(t *testing.T) {
 	waitFor(t, "the guild that joined during the second post", func() bool { return len(f.requests("stats")) == 3 })
 }
 
+func TestServerCountIsGivenADeadline(t *testing.T) {
+	f := newFakeAPI(t)
+	p := Autopost(newSession(t, f, 0, 1), "tok", testOptions(f, WithoutHeartbeat(),
+		WithServerCount(func(ctx context.Context) (int, error) {
+			select {
+			case <-ctx.Done():
+				return 0, ctx.Err()
+			case <-time.After(time.Second):
+				return 1, nil
+			}
+		}),
+		func(c *config) { c.measureTimeout = time.Millisecond })...)
+	defer p.Stop()
+	prime(p)
+	if res := p.PostStats(context.Background()); res.Skipped != "unmeasurable" {
+		t.Fatalf("PostStats = %+v, want skipped unmeasurable", res)
+	}
+}
+
 func TestOutageKeepsGuildCount(t *testing.T) {
 	f := newFakeAPI(t)
 	s := newSession(t, f, 0, 1, "g1", "g2")
