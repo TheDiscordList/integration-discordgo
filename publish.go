@@ -393,6 +393,9 @@ func (p *Poster) react(pub *publisher, out outcome) Result {
 	}
 	switch out.kind {
 	case outcomeOK:
+		p.mu.Lock()
+		pub.suspendedUntil = time.Time{}
+		p.mu.Unlock()
 		p.emitPosted(pub.kind, out.status)
 		return Result{OK: true, Status: out.status}
 	case outcomeDropped:

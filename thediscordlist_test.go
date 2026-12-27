@@ -484,6 +484,11 @@ func TestPlanSuspensionReprobes(t *testing.T) {
 	if errs, disabled := ev.snapshot(); len(errs) != 1 || len(disabled) != 0 {
 		t.Fatalf("errors = %v, disabled = %v", errs, disabled)
 	}
+	// One that gets through puts the scheduled beats back on their cadence.
+	p.PostHeartbeat(context.Background())
+	if res := p.beat(context.Background(), false); !res.OK {
+		t.Fatalf("scheduled beat after a manual 200 = %+v, want sent", res)
+	}
 }
 
 func TestRateLimitSuspension(t *testing.T) {
