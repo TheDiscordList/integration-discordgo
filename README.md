@@ -245,6 +245,8 @@ tolerance and clock.
 | `server.joined` | servers only | `webhooks.ServerJoined` |
 | `bot.added` | bots | `webhooks.BotAdded` |
 | `bot.stats_reported` | bots | `webhooks.StatsReported` |
+| `post.published` | servers, bots | `webhooks.PostPublished` |
+| `bot.incident_opened`, `bot.incident_updated`, `bot.incident_resolved` | bots with a status page | `webhooks.Incident` |
 | `webhook.ping` | both | `webhooks.Ping` |
 
 Two of them are not what their names suggest. `bot.added` is a **click**

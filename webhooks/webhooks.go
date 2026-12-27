@@ -38,7 +38,12 @@ const (
 	EventServerJoined     = "server.joined" // server listings only
 	EventBotAdded         = "bot.added"
 	EventBotStatsReported = "bot.stats_reported"
-	EventWebhookPing      = "webhook.ping"
+	EventPostPublished    = "post.published"
+	// The incident events need a plan with a status page.
+	EventBotIncidentOpened   = "bot.incident_opened"
+	EventBotIncidentUpdated  = "bot.incident_updated"
+	EventBotIncidentResolved = "bot.incident_resolved"
+	EventWebhookPing         = "webhook.ping"
 )
 
 // ErrorCode says why verification failed.
@@ -130,6 +135,34 @@ type StatsReported struct {
 	GuildCount *int      `json:"guild_count"`
 	ShardCount *int      `json:"shard_count"`
 	ReportedAt time.Time `json:"reported_at"`
+}
+
+// PostPublished is the data of post.published, sent when a post goes live.
+type PostPublished struct {
+	Title       string    `json:"title"`
+	Excerpt     string    `json:"excerpt"` // the start of the post as plain text
+	Emoji       string    `json:"emoji"`
+	Tag         string    `json:"tag"`
+	URL         string    `json:"url"`
+	PublishedAt time.Time `json:"published_at"`
+	User        *User     `json:"user"`
+}
+
+// Incident is the data of bot.incident_opened, bot.incident_updated and
+// bot.incident_resolved.
+type Incident struct {
+	// IncidentID is the same on every event about one incident.
+	IncidentID int    `json:"incident_id"`
+	Title      string `json:"title"`
+	Message    string `json:"message"`    // the update that was just posted
+	State      string `json:"state"`      // "investigating", "identified", "monitoring" or "resolved"
+	Severity   string `json:"severity"`   // "down", "degraded" or "none"
+	ClusterID  *int   `json:"cluster_id"` // nil for the whole bot
+	// Automatic is true when monitoring opened it, false when the team did.
+	Automatic  bool       `json:"automatic"`
+	StartedAt  time.Time  `json:"started_at"`
+	ResolvedAt *time.Time `json:"resolved_at"`
+	StatusURL  *string    `json:"status_url"` // nil while the status page is off
 }
 
 // Ping is the data of webhook.ping.
