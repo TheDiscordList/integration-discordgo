@@ -500,8 +500,11 @@ func TestRateLimitSuspension(t *testing.T) {
 	}{
 		{"Retry-After", map[string]string{"Retry-After": "120"}, 120 * time.Second, 123 * time.Second},
 		{"no header defaults to 60s", nil, 60 * time.Second, 63 * time.Second},
-		{"X-RateLimit-Reset wins when later", map[string]string{
-			"Retry-After": "5", "X-RateLimit-Reset": strconv.FormatInt(time.Now().Add(10*time.Minute).Unix(), 10),
+		{"Retry-After wins from a reset that a slow host clock puts far away", map[string]string{
+			"Retry-After": "120", "X-RateLimit-Reset": strconv.FormatInt(time.Now().Add(10*time.Minute).Unix(), 10),
+		}, 120 * time.Second, 123 * time.Second},
+		{"X-RateLimit-Reset without Retry-After", map[string]string{
+			"X-RateLimit-Reset": strconv.FormatInt(time.Now().Add(10*time.Minute).Unix(), 10),
 		}, 9 * time.Minute, 11 * time.Minute},
 		{"capped at an hour", map[string]string{"Retry-After": "86400"}, time.Hour, time.Hour + 3*time.Second},
 	}

@@ -278,8 +278,8 @@ send time; never use it for freshness.
   checked per request, so a bot can gain it mid-run.
 - **Stats and commands share a rate limit.** The API counts them against one
   budget of 60/min per bot. On a `429` from either this package honours
-  `Retry-After` and `X-RateLimit-Reset` (default 60s, at most an hour) with one
-  client-wide suspension for both. Heartbeats have their own limit and ignore
+  `Retry-After`, or `X-RateLimit-Reset` without it (default 60s, at most an
+  hour), with one client-wide suspension for both. Heartbeats have their own limit and ignore
   the suspension — a stale number beats a false "down" on your status page — so
   a `429` on a heartbeat delays only that heartbeat.
 - **Retries never outrun the next tick.** A network error, `408`, `425` or
