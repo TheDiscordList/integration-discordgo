@@ -265,7 +265,10 @@ func AutopostShards(sessions []*discordgo.Session, token string, opts ...Option)
 		beatInterval: min(max(cfg.heartbeatInterval, heartbeatMin), heartbeatMax)}
 	p.ctx, p.cancel = context.WithCancel(context.Background())
 
-	token = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(token), "Bearer "))
+	token = strings.TrimSpace(token)
+	if len(token) > 7 && strings.EqualFold(token[:7], "Bearer ") {
+		token = strings.TrimSpace(token[7:])
+	}
 	if token == "" {
 		p.warn("no-token", "no stats token supplied; auto-posting is disabled")
 		return p
