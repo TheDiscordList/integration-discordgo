@@ -5,6 +5,19 @@ tags; see "Publishing" in the README.
 
 ## Unreleased
 
+- A `PostHeartbeat` that gets past a `403` puts the heartbeat back on schedule.
+  It used to stay quiet for up to 30 minutes, which the status page showed as an
+  outage.
+- A `429` waits for `Retry-After` and reads `X-RateLimit-Reset` only without it,
+  so a slow host clock cannot stretch the wait.
+- A guild change during a stats post is posted after the debounce instead of at
+  the next interval.
+- The context passed to `WithServerCount` ends after 30 seconds; a call that hung
+  used to stop stats until a restart.
+- A `bearer ` prefix pasted with the token is stripped in any case.
+- `post.published` and `bot.incident_opened`, `bot.incident_updated` and
+  `bot.incident_resolved` webhook events: `PostPublished` and `Incident`.
+
 ## 0.3.0 - 2026-11-12
 
 - Go 1.26 or newer is now required (the `go` directive is `1.26.0`).

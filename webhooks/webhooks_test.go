@@ -127,6 +127,23 @@ func TestBumpReadyParses(t *testing.T) {
 	}
 }
 
+func TestPostAndIncidentDataDecode(t *testing.T) {
+	var post PostPublished
+	if err := json.Unmarshal([]byte(`{"title":"v2","excerpt":"Out now","emoji":"🚀","tag":"updates",`+
+		`"url":"https://thediscordlist.com/posts/1","published_at":"2026-12-01T12:00:00+00:00","user":null}`), &post); err != nil ||
+		post.Tag != "updates" || post.PublishedAt.IsZero() || post.User != nil {
+		t.Fatalf("post = %+v, err = %v", post, err)
+	}
+	var incident Incident
+	if err := json.Unmarshal([]byte(`{"incident_id":7,"title":"Cluster 0 is down","message":"No heartbeat",`+
+		`"state":"investigating","severity":"down","cluster_id":0,"automatic":true,`+
+		`"started_at":"2026-12-01T12:00:00+00:00","resolved_at":null,"status_url":null}`), &incident); err != nil ||
+		incident.IncidentID != 7 || incident.ClusterID == nil || *incident.ClusterID != 0 || !incident.Automatic ||
+		incident.StartedAt.IsZero() || incident.ResolvedAt != nil || incident.StatusURL != nil {
+		t.Fatalf("incident = %+v, err = %v", incident, err)
+	}
+}
+
 func TestHandlerRefusesAnEmptySecret(t *testing.T) {
 	h := NewHandler("", func(context.Context, *Event, Delivery) error {
 		t.Error("OnEvent ran without a secret")

@@ -16,6 +16,7 @@ const (
 	statsMinGap     = time.Minute
 	statsFirstDelay = 5 * time.Second
 	statsRemeasure  = time.Minute
+	measureTimeout  = 30 * time.Second
 	// Republish an unchanged count this often, so a listing never looks abandoned.
 	statsForceAfter = 30 * time.Minute
 
@@ -138,6 +139,15 @@ func (p *Poster) publishStats(ctx context.Context, manual bool) Result {
 		return Result{Skipped: "in-flight"}
 	}
 	defer pub.sending.Unlock()
+	// A guild change during the request came after the count was taken, and the
+	// reschedule below replaced its timer.
+	defer func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if !p.debounceCap.IsZero() {
+			p.guildChangedLocked()
+		}
+	}()
 
 	p.mu.Lock()
 	p.debounceCap = time.Time{}
@@ -197,6 +207,8 @@ func (p *Poster) publishStats(ctx context.Context, manual bool) Result {
 // retries later rather than publishing a wrong number.
 func (p *Poster) measure(ctx context.Context) (count int, ok bool) {
 	if p.cfg.serverCount != nil {
+		ctx, cancel := context.WithTimeout(ctx, p.cfg.measureTimeout)
+		defer cancel()
 		p.guarded(func() {
 			n, err := p.cfg.serverCount(ctx)
 			count, ok = n, err == nil && n >= 0
@@ -393,6 +405,9 @@ func (p *Poster) react(pub *publisher, out outcome) Result {
 	}
 	switch out.kind {
 	case outcomeOK:
+		p.mu.Lock()
+		pub.suspendedUntil = time.Time{}
+		p.mu.Unlock()
 		p.emitPosted(pub.kind, out.status)
 		return Result{OK: true, Status: out.status}
 	case outcomeDropped:

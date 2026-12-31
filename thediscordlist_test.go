@@ -209,7 +209,7 @@ func TestMissingTokenIsInert(t *testing.T) {
 
 func TestStatsRequestShaping(t *testing.T) {
 	f := newFakeAPI(t)
-	p := Autopost(newSession(t, f, 0, 1, "g1", "g2"), " Bearer tdl-token ", testOptions(f, WithoutHeartbeat())...)
+	p := Autopost(newSession(t, f, 0, 1, "g1", "g2"), " bearer tdl-token ", testOptions(f, WithoutHeartbeat())...)
 	prime(p)
 
 	res := p.PostStats(context.Background())
@@ -484,6 +484,11 @@ func TestPlanSuspensionReprobes(t *testing.T) {
 	if errs, disabled := ev.snapshot(); len(errs) != 1 || len(disabled) != 0 {
 		t.Fatalf("errors = %v, disabled = %v", errs, disabled)
 	}
+	// One that gets through puts the scheduled beats back on their cadence.
+	p.PostHeartbeat(context.Background())
+	if res := p.beat(context.Background(), false); !res.OK {
+		t.Fatalf("scheduled beat after a manual 200 = %+v, want sent", res)
+	}
 }
 
 func TestRateLimitSuspension(t *testing.T) {
@@ -495,8 +500,11 @@ func TestRateLimitSuspension(t *testing.T) {
 	}{
 		{"Retry-After", map[string]string{"Retry-After": "120"}, 120 * time.Second, 123 * time.Second},
 		{"no header defaults to 60s", nil, 60 * time.Second, 63 * time.Second},
-		{"X-RateLimit-Reset wins when later", map[string]string{
-			"Retry-After": "5", "X-RateLimit-Reset": strconv.FormatInt(time.Now().Add(10*time.Minute).Unix(), 10),
+		{"Retry-After wins from a reset that a slow host clock puts far away", map[string]string{
+			"Retry-After": "120", "X-RateLimit-Reset": strconv.FormatInt(time.Now().Add(10*time.Minute).Unix(), 10),
+		}, 120 * time.Second, 123 * time.Second},
+		{"X-RateLimit-Reset without Retry-After", map[string]string{
+			"X-RateLimit-Reset": strconv.FormatInt(time.Now().Add(10*time.Minute).Unix(), 10),
 		}, 9 * time.Minute, 11 * time.Minute},
 		{"capped at an hour", map[string]string{"Retry-After": "86400"}, time.Hour, time.Hour + 3*time.Second},
 	}
@@ -722,6 +730,47 @@ func TestStatsMinGapAndUnchanged(t *testing.T) {
 	}
 	if n := len(f.requests("stats")); n != 2 {
 		t.Fatalf("stats requests = %d, want 2", n)
+	}
+}
+
+func TestGuildChangeDuringAPostIsPosted(t *testing.T) {
+	f := newFakeAPI(t)
+	var p *Poster
+	n := 0
+	p = Autopost(newSession(t, f, 0, 1), "tok", testOptions(f, WithoutHeartbeat(), WithoutCommands(),
+		WithServerCount(func(context.Context) (int, error) {
+			n++
+			if n == 2 {
+				p.onGuildCreate(p.shards[0], &discordgo.GuildCreate{Guild: &discordgo.Guild{ID: "g2"}})
+			}
+			return n, nil
+		}),
+		func(c *config) { c.statsDebounce = time.Millisecond })...)
+	defer p.Stop()
+	prime(p)
+	p.started = true
+
+	p.PostStats(context.Background())
+	p.PostStats(context.Background())
+	waitFor(t, "the guild that joined during the second post", func() bool { return len(f.requests("stats")) == 3 })
+}
+
+func TestServerCountIsGivenADeadline(t *testing.T) {
+	f := newFakeAPI(t)
+	p := Autopost(newSession(t, f, 0, 1), "tok", testOptions(f, WithoutHeartbeat(),
+		WithServerCount(func(ctx context.Context) (int, error) {
+			select {
+			case <-ctx.Done():
+				return 0, ctx.Err()
+			case <-time.After(time.Second):
+				return 1, nil
+			}
+		}),
+		func(c *config) { c.measureTimeout = time.Millisecond })...)
+	defer p.Stop()
+	prime(p)
+	if res := p.PostStats(context.Background()); res.Skipped != "unmeasurable" {
+		t.Fatalf("PostStats = %+v, want skipped unmeasurable", res)
 	}
 }
 

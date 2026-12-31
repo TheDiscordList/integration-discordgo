@@ -122,15 +122,14 @@ func (c *apiClient) post(ctx context.Context, path string, payload any, heartbea
 	return out
 }
 
-// retryAfter honours Retry-After and X-RateLimit-Reset, whichever is later, up
-// to an hour.
+// retryAfter honours Retry-After, or X-RateLimit-Reset without it, up to an
+// hour. The reset is an absolute time, which a slow host clock would stretch.
 func retryAfter(h http.Header) time.Duration {
 	wait := defaultThrottle
 	if seconds, err := strconv.ParseFloat(h.Get("Retry-After"), 64); err == nil && seconds > 0 {
 		wait = time.Duration(min(seconds, maxThrottle.Seconds()) * float64(time.Second))
-	}
-	if reset, err := strconv.ParseInt(h.Get("X-RateLimit-Reset"), 10, 64); err == nil && reset > 0 {
-		wait = max(wait, time.Until(time.Unix(reset, 0)))
+	} else if reset, err := strconv.ParseInt(h.Get("X-RateLimit-Reset"), 10, 64); err == nil && time.Now().Before(time.Unix(reset, 0)) {
+		wait = time.Until(time.Unix(reset, 0))
 	}
 	return min(wait, maxThrottle) + time.Duration(rand.Int64N(int64(throttleJitter)))
 }

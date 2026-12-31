@@ -100,7 +100,7 @@ the bot-wide total:
 poster := thediscordlist.AutopostShards(mySessions, os.Getenv("TDL_TOKEN"),
 	thediscordlist.WithCluster(processIndex, processCount),
 	thediscordlist.WithServerCount(func(ctx context.Context) (int, error) {
-		return redis.SumGuildCounts(ctx) // however your processes share state
+		return redis.SumGuildCounts(ctx) // however your processes share state; ctx ends after 30s
 	}),
 )
 ```
@@ -176,7 +176,8 @@ events are logged as warnings instead. A false `res.OK` with a `res.Skipped` rea
 nothing was sent, which is usually correct rather than a failure.
 
 An explicit `PostX` also re-arms a publisher that disabled itself, so you can
-retry after fixing a token or a listing id without restarting.
+retry after fixing a listing (`404`, `409`) without restarting. The token is
+read once: with a new one, `Stop` the poster and call `Autopost` again.
 
 Call `Stop` when you close the session. discordgo has no terminal shutdown
 signal: `Disconnect` also fires on every reconnect, so a `Poster` cannot stop
@@ -245,6 +246,8 @@ tolerance and clock.
 | `server.joined` | servers only | `webhooks.ServerJoined` |
 | `bot.added` | bots | `webhooks.BotAdded` |
 | `bot.stats_reported` | bots | `webhooks.StatsReported` |
+| `post.published` | servers, bots | `webhooks.PostPublished` |
+| `bot.incident_opened`, `bot.incident_updated`, `bot.incident_resolved` | bots with a status page | `webhooks.Incident` |
 | `webhook.ping` | both | `webhooks.Ping` |
 
 Two of them are not what their names suggest. `bot.added` is a **click**
@@ -265,7 +268,8 @@ send time; never use it for freshness.
   as a failure, so an `http → https` or trailing-slash redirect burns all five
   retries and counts toward the disable streak.
 - **Deduplicate on `Delivery.ID`.** It equals `X-TDL-Delivery` and is stable
-  across all five retries of one delivery. There is no in-process cache here on
+  across all five retries of one delivery. Record it after the work, not
+  before: a function that returns an error has to get its retry. There is no in-process cache here on
   purpose — it would be wrong as soon as you run two replicas. A manual
   "redeliver" from the UI mints a new id deliberately, so it is not dropped.
 - **Rotating the secret has no grace window.** It is a destructive overwrite,
@@ -278,8 +282,8 @@ send time; never use it for freshness.
   checked per request, so a bot can gain it mid-run.
 - **Stats and commands share a rate limit.** The API counts them against one
   budget of 60/min per bot. On a `429` from either this package honours
-  `Retry-After` and `X-RateLimit-Reset` (default 60s, at most an hour) with one
-  client-wide suspension for both. Heartbeats have their own limit and ignore
+  `Retry-After`, or `X-RateLimit-Reset` without it (default 60s, at most an
+  hour), with one client-wide suspension for both. Heartbeats have their own limit and ignore
   the suspension — a stale number beats a false "down" on your status page — so
   a `429` on a heartbeat delays only that heartbeat.
 - **Retries never outrun the next tick.** A network error, `408`, `425` or
