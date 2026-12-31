@@ -5,6 +5,8 @@ tags; see "Publishing" in the README.
 
 ## Unreleased
 
+## 0.3.1 - 2026-12-31
+
 - A `PostHeartbeat` that gets past a `403` puts the heartbeat back on schedule.
   It used to stay quiet for up to 30 minutes, which the status page showed as an
   outage.
