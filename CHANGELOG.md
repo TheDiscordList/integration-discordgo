@@ -5,6 +5,7 @@ tags; see "Publishing" in the README.
 
 ## Unreleased
 
+- The minimum discordgo version is v0.29.0, up from v0.28.1.
 - `golang.org/x/crypto` is v0.62.0 and `golang.org/x/sys` v0.51.0.
 
 ## 0.3.1 - 2026-12-31
