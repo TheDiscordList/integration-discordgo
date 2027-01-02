@@ -5,6 +5,8 @@ tags; see "Publishing" in the README.
 
 ## Unreleased
 
+- `golang.org/x/crypto` is v0.62.0 and `golang.org/x/sys` v0.51.0.
+
 ## 0.3.1 - 2026-12-31
 
 - A `PostHeartbeat` that gets past a `403` puts the heartbeat back on schedule.
